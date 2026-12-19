@@ -1,4 +1,12 @@
 const zh = {
+    messageBody: '邮件正文',
+    remoteImagesBlocked: '为保护隐私，已阻止远程图片。',
+    remoteImagesAllowed: '已允许通过代理加载远程图片。',
+    loadImagesOnce: '仅本次加载',
+    trustImageSender: '始终信任此发件人',
+    revokeImageTrust: '撤销信任',
+    confirmImageTrust: '在此浏览器中自动加载来自 {sender} 的远程图片？发件地址可能被冒用，图片请求可能暴露阅读时间。',
+    imageTrustFailed: '无法保存信任设置，请检查浏览器的存储权限。',
     inbox: '收件箱',
     compose: '撰写邮件',
     drafts: '草稿箱',

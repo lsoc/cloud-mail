@@ -1,110 +1,106 @@
 import DOMPurify from 'dompurify'
+import { toOssDomain } from './convert.js'
 
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-    if (node.tagName !== 'A' || node.getAttribute('target')?.toLowerCase() !== '_blank') return
-    const rel = new Set((node.getAttribute('rel') || '').split(/\s+/).filter(Boolean))
-    rel.add('noopener')
-    rel.add('noreferrer')
-    node.setAttribute('rel', [...rel].join(' '))
-})
-
-export function sanitizeEmailHtml(html) {
-    if (!html) return html
-    return DOMPurify.sanitize(html, {
-        WHOLE_DOCUMENT: true,
-        ADD_ATTR: ['target'],
+// Parse only in an inert template document. Even a detached, live-document
+// <img> can start a request before a subsequent rewrite gets a chance to run.
+function cleanBody(html, quote) {
+    const inert = document.createElement('template').content.ownerDocument
+    const body = inert.createElement('div')
+    body.innerHTML = html
+    const forbidden = ['base', 'link', 'meta', 'form', 'input', 'button', 'template',
+        'audio', 'video', 'track', 'object', 'embed', 'iframe', 'noscript']
+    if (quote) forbidden.push('style')
+    DOMPurify.sanitize(body, {
+        IN_PLACE: true,
+        USE_PROFILES: { html: true },
+        FORBID_TAGS: forbidden,
+        FORBID_ATTR: ['ping', 'autofocus', 'poster', 'action', 'formaction', 'is',
+            ...(quote ? ['style', 'srcset'] : [])],
+        ALLOW_DATA_ATTR: false,
     })
-}
-
-const IMAGE_URL_ATTRIBUTES = ['src', 'poster', 'background', 'data-src', 'data-original', 'data-lazy-src']
-const IMAGE_TAGS = 'img,source,video,audio,track,input'
-
-function emailProxyUrl(value, emailId) {
-    const original = String(value || '').trim()
-    if (!original || /^(data:|blob:|cid:|#|\/)/i.test(original)) return value
-    try {
-        const url = new URL(original.startsWith('//') ? `https:${original}` : original)
-        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return value
-        const sourceUrl = original.startsWith('//') ? `https:${original}` : original
-        return '/proxy?' + new URLSearchParams({ url: sourceUrl, emailId: String(emailId) })
-    } catch {
-        return value
+    for (const link of body.querySelectorAll('a[href]')) {
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
     }
+    return body
 }
 
-function hasZeroWidth(image) {
-    const width = (image.style.getPropertyValue('width') || image.getAttribute('width') || '')
-        .replace(/\s*!important$/i, '')
-        .trim()
-    return /^(?:0+(?:\.0+)?|\.0+)(?:px|%)?$/i.test(width)
+function attachmentBase(domain) {
+    return new URL(toOssDomain(domain) + '/attachments/', location.origin).href
 }
 
-function isExternalImageUrl(value) {
-    const url = String(value || '').trim()
-    if (/^https?:\/\//i.test(url) || url.startsWith('//')) return true
-    try {
-        const resolved = new URL(url, window.location.origin)
-        return resolved.pathname === '/proxy' && resolved.searchParams.has('url')
-    } catch {
-        return false
-    }
-}
+// Only Worker-generated attachment keys and inline images bypass consent.
+// Treat previously cached /proxy links just like the original remote URLs.
+export function prepareEmail(html, { emailId, domain, allow = false, quote = false } = {}) {
+    const body = cleanBody(html, quote)
+    const attachments = attachmentBase(domain)
+    let hasRemote = false
 
-function hasExternalImageSource(element) {
-    if (IMAGE_URL_ATTRIBUTES.some(attribute => isExternalImageUrl(element.getAttribute(attribute)))) {
-        return true
-    }
-    return String(element.getAttribute('srcset') || '').split(',').some(candidate => {
-        const url = candidate.trim().split(/\s+/, 1)[0]
-        return isExternalImageUrl(url)
-    })
-}
-
-function rewriteEmailImageSrcset(value, emailId) {
-    return String(value || '').split(',').map(candidate => {
-        const parts = candidate.trim().split(/\s+/)
-        if (parts[0]) parts[0] = emailProxyUrl(parts[0], emailId)
-        return parts.join(' ')
-    }).join(', ')
-}
-
-function rewriteEmailImageCss(css, emailId) {
-    return String(css || '').replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi, (match, quote, value) => {
-        const rewritten = emailProxyUrl(value, emailId)
-        return rewritten === value ? match : `url(${quote}${rewritten}${quote})`
-    })
-}
-
-export function proxyEmailImages(html, emailId) {
-    if (!html || !emailId) return html
-    const document = new DOMParser().parseFromString(String(html), 'text/html')
-    document.querySelectorAll('img').forEach(image => {
-        if (!hasZeroWidth(image)) return
-
-        const picture = image.parentElement?.localName === 'picture' ? image.parentElement : null
-        const hasExternalSource = hasExternalImageSource(image)
-            || (picture && Array.from(picture.querySelectorAll('source')).some(hasExternalImageSource))
-        if (hasExternalSource) (picture || image).remove()
-    })
-
-    document.querySelectorAll(IMAGE_TAGS).forEach(element => {
-        for (const attribute of IMAGE_URL_ATTRIBUTES) {
-            if (element.hasAttribute(attribute)) {
-                element.setAttribute(attribute, emailProxyUrl(element.getAttribute(attribute), emailId))
-            }
+    function imageUrl(raw) {
+        let value = raw.trim()
+        if (!value || /^data:image\//i.test(value)) return value
+        if (/^(?:\{\{domain\}\}|\/)attachments\/[a-f0-9]{32}(?:\.[\w-]+)?$/i.test(value)) {
+            return attachments + value.split('/').pop()
         }
-        if (element.hasAttribute('srcset')) {
-            element.setAttribute('srcset', rewriteEmailImageSrcset(element.getAttribute('srcset'), emailId))
+        hasRemote = true
+        if (!allow || quote || !emailId) return ''
+        if (value.startsWith('/proxy?')) {
+            value = new URL(value, location.origin).searchParams.get('url') || ''
         }
-    })
-    document.querySelectorAll('[background]').forEach(element => {
-        element.setAttribute('background', emailProxyUrl(element.getAttribute('background'), emailId))
-    })
-    document.querySelectorAll('[style]').forEach(element => {
-        element.setAttribute('style', rewriteEmailImageCss(element.getAttribute('style'), emailId))
-    })
-    document.querySelectorAll('style').forEach(element => {
-        element.textContent = rewriteEmailImageCss(element.textContent, emailId)
-    })
-    return document.documentElement.outerHTML
+        if (value.startsWith('//')) value = 'https:' + value
+        if (!/^https?:\/\//i.test(value)) return ''
+        return '/proxy?' + new URLSearchParams({ url: value, emailId: String(emailId) })
+    }
+
+    for (const node of body.querySelectorAll('[src], [background], [srcset]')) {
+        if (node.matches('img') && isTrackingPixel(node)) {
+            node.remove()
+            continue
+        }
+        for (const attr of ['src', 'background']) {
+            if (!node.hasAttribute(attr)) continue
+            const url = imageUrl(node.getAttribute(attr))
+            if (url) node.setAttribute(attr, url)
+            else node.removeAttribute(attr)
+        }
+        if (node.hasAttribute('srcset')) {
+            // Keep the comma between a data URI's metadata and its payload.
+            const candidates = node.getAttribute('srcset').split(/,(?=\s*(?:https?:|\/|data:|\{\{domain\}\}))/i).map(entry => {
+                const [src, size] = entry.trim().split(/\s+/)
+                if (size && !/^[\d.]+[wx]$/.test(size)) return ''
+                const url = imageUrl(src)
+                return url && (size ? url + ' ' + size : url)
+            }).filter(Boolean)
+            if (candidates.length) node.setAttribute('srcset', candidates.join(', '))
+            else node.removeAttribute('srcset')
+        }
+    }
+
+    // The reader's CSP also blocks imports, fonts, media and any CSS URLs
+    // the best-effort rewrite does not recognize. Quotes have no CSS at all.
+    function rewriteCss(css) {
+        return css.replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi, (_, quote, src) => {
+            const url = imageUrl(src)
+            return url ? 'url("' + url.replace(/["\\\r\n]/g, '') + '")' : 'none'
+        })
+    }
+    for (const node of body.querySelectorAll('[style]')) {
+        node.setAttribute('style', rewriteCss(node.getAttribute('style')))
+    }
+    for (const node of body.querySelectorAll('style')) node.textContent = rewriteCss(node.textContent)
+    return { html: body.innerHTML, hasRemote, attachments }
+}
+
+function isTrackingPixel(node) {
+    const dimension = key => (node.style[key] || node.getAttribute(key) || '').trim()
+    const w = dimension('width')
+    const h = dimension('height')
+    const zero = /^(?:0+(?:\.0+)?|\.0+)(?:px|%)?$/i
+    return zero.test(w) || zero.test(h) || (/^1(px)?$/i.test(w) && /^1(px)?$/i.test(h))
+}
+
+export function escapeText(text) {
+    const span = document.createElement('span')
+    span.textContent = text || ''
+    return span.innerHTML
 }

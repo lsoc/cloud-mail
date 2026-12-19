@@ -1,4 +1,12 @@
 const en = {
+    messageBody: 'Message body',
+    remoteImagesBlocked: 'Remote images blocked for your privacy.',
+    remoteImagesAllowed: 'Remote images allowed through the proxy.',
+    loadImagesOnce: 'Load once',
+    trustImageSender: 'Always trust this sender',
+    revokeImageTrust: 'Revoke trust',
+    confirmImageTrust: 'Automatically load images from {sender} in this browser? Sender addresses can be spoofed and image requests can reveal when you read a message.',
+    imageTrustFailed: 'Could not save your preference. Check browser storage permissions.',
     inbox: 'Inbox',
     compose: 'Compose',
     drafts: 'Drafts',

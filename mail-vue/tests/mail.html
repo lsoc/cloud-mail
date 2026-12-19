@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<div id="app"></div>
+<script type="module">
+  import { createApp, h, ref } from 'vue'
+  import { createPinia } from 'pinia'
+  import 'element-plus/dist/index.css'
+  import i18n from '../src/i18n/index.js'
+  import EmailBody from '../src/components/email-body/index.vue'
+  import { useEmailStore } from '../src/store/email.js'
+  import { prepareEmail } from '../src/utils/email-html.js'
+
+  i18n.global.locale.value = 'zh'
+  const mail = ref(null)
+  const user = ref('')
+  createApp(() => mail.value && h(EmailBody, { email: mail.value, user: user.value }))
+    .use(createPinia()).use(i18n).mount('#app')
+  const store = useEmailStore()
+  window.prefetch = email => store.applyFullList([email])
+  window.readMail = (id, login) => {
+    user.value = login
+    mail.value = store.detailMap[id]
+  }
+  window.quote = id => {
+    document.querySelector('#quote').innerHTML = prepareEmail(store.detailMap[id].content, { quote: true }).html
+  }
+</script>
+<div id="quote"></div>
