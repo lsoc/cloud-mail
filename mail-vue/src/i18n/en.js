@@ -288,6 +288,8 @@ const en = {
     allRestore: 'Includes deleted data',
     restoreSuccessMsg: 'Restore successful',
     banRestore: 'Confirm banning {msg}?',
+    initRetry: 'Cannot open mailbox. Check your connection or access and click to retry.',
+    accessSignOut: 'This will also sign you out of other apps in this Cloudflare Access team. Continue?',
     logOut: 'Sign out',
     clearContentConfirm: 'Are you sure to clear all content?',
     emptyRecipientMsg: 'Recipient email cannot be empty',

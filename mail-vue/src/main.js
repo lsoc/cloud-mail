@@ -11,8 +11,15 @@ import perm from "@/perm/perm.js";
 const pinia = createPinia().use(piniaPersistedState)
 import i18n from "@/i18n/index.js";
 const app = createApp(App).use(pinia)
-await init()
-app.use(router).use(i18n).directive('perm',perm)
-app.config.devtools = true;
-
-app.mount('#app');
+try {
+    await init()
+    app.use(router).use(i18n).directive('perm',perm)
+    app.config.devtools = true
+    app.mount('#app')
+} catch {
+    // Do not redirect a failed Access exchange to the password form or a reload loop.
+    const retry = document.createElement('button')
+    retry.textContent = i18n.global.t('initRetry')
+    retry.onclick = () => location.reload()
+    document.getElementById('loading-first').replaceChildren(retry)
+}

@@ -26,6 +26,11 @@ http.interceptors.response.use((res) => {
                 data.code === 200 ? resolve(data.data) : reject(data)
 
             } else if (data.code === 401) {
+                if (useSettingStore().settings.accessSSO) {
+                    localStorage.removeItem('token')
+                    location.reload()
+                    return reject(data)
+                }
                 ElMessage({
                     message: data.message,
                     type: 'error',
@@ -70,11 +75,6 @@ http.interceptors.response.use((res) => {
         })
     },
     (error) => {
-
-        if (error.status === 403) {
-            location.reload();
-            return;
-        }
 
         const noMsg = error.config.noMsg;
 

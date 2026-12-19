@@ -47,6 +47,7 @@ const jwtUtils = {
 	},
 
 	async verifyToken(c, token) {
+		if (!token) return null;
 		try {
 			const [headerB64, payloadB64, signatureB64] = token.split('.');
 
@@ -73,6 +74,8 @@ const jwtUtils = {
 			const payloadJson = decoder.decode(base64urlDecode(payloadB64));
 			const payload = JSON.parse(payloadJson);
 
+			// Keep Access-only sessions separate from password sessions, including on rollback.
+			if (payload.access !== (c.env.access_sso ? c.env.admin : undefined)) return null;
 			const now = Math.floor(Date.now() / 1000);
 			if (payload.exp && payload.exp < now) return null;
 

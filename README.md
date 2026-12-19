@@ -43,6 +43,18 @@
 
 在 Worker 的 `[vars]` 下设 `private_inbox = true` 后，新数据库默认关闭注册和发信。已有数据库需在系统设置中手动关闭两项。将域名的 Catch-all 规则指向该 Worker，同域名下未单独建立邮箱的来信会进入管理员收件箱，并保留原收件地址。
 
+### 可选的 Cloudflare Access 单点登录
+
+仅适用于单人邮箱。先创建管理员，并用 Access 覆盖邮箱域名的所有路径，仅允许自己的身份登录。关闭 workers.dev 和预览地址。将下面的示例放在 Worker 的 `[vars]` 下，替换为自己的团队名、应用 AUD 标签和登录邮箱。实际部署配置请保存在公开仓库之外。
+
+```toml
+access_sso = { team = "example", aud = "APPLICATION_AUD_TAG", email = "owner@example.org" }
+```
+
+Worker 会[验证 Access 应用令牌](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)，并将指定身份登录到现有的 `admin` 账号。启用时会关闭密码登录、注册、其他 OAuth 和公开 API。前端与 API 需同源。退出会同时[注销同一团队的其他 Access 应用](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/)。
+
+若要恢复原有登录方式，保留 Access 对域名的保护，将 `access_sso` 设为布尔值 `false` 并重新部署。配置错误或身份校验失败时不会自动切换到密码登录。
+
 ## 项目简介
 
 只需要一个域名，就可以创建多个不同的邮箱，类似各大邮箱平台，本项目支持部署到 Cloudflare Workers ，降低服务器成本，搭建自己的邮箱服务

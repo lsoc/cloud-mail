@@ -252,6 +252,15 @@ function changeAside() {
 }
 
 function clickLogout() {
+  if (settingStore.settings.accessSSO) {
+    if (!window.confirm(t('accessSignOut'))) return
+    logoutLoading.value = true
+    logout({noMsg: true, timeout: 5000}).catch(() => {}).finally(() => {
+      localStorage.removeItem('token')
+      window.location.replace('/cdn-cgi/access/logout')
+    })
+    return
+  }
   logoutLoading.value = true
   logout().then(() => {
     localStorage.removeItem("token")

@@ -288,6 +288,8 @@ const zh = {
     allRestore: '包括已删除的数据',
     restoreSuccessMsg: '恢复成功',
     banRestore: '确认禁用 {msg} 吗？',
+    initRetry: '无法打开邮箱，请检查网络或登录权限。点击重试',
+    accessSignOut: '退出后，你也会退出同一 Cloudflare Access 组织的其他应用。确定退出吗？',
     logOut: '退出',
     clearContentConfirm: '确定要清空所有内容吗？',
     emptyRecipientMsg: '收件人邮箱地址不能为空',

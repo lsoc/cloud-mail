@@ -1,3 +1,4 @@
+import { accessEnabled, verifyAccess } from './security/access';
 import app from './hono/webs';
 import { email } from './email/email';
 import userService from './service/user-service';
@@ -13,6 +14,14 @@ export default {
 	 async fetch(req, env, ctx) {
 
 		const url = new URL(req.url)
+
+		// Protect all HTTP entry points, including attachments, proxy and WebSocket upgrades.
+		// Email routing and scheduled tasks do not enter this handler.
+		if (accessEnabled(env) && !await verifyAccess(req, env)) {
+			return new Response('Cloudflare Access denied', {
+				status: 403, headers: { 'Cache-Control': 'no-store' }
+			});
+		}
 
 		// WebSocket：浏览器连 /realtime，转到 MailHub Durable Object
 		if (url.pathname === '/realtime') {

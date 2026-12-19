@@ -10,8 +10,8 @@
 	},
 	"devDependencies": {
 		"@cloudflare/vitest-plugin": "^1.10.3",
-		"vitest": "~4.1.11",
 		"vite": "~6.4.4",
+		"vitest": "~4.1.11",
 		"wrangler": "^4.171.0"
 	},
 	"dependencies": {
@@ -21,6 +21,7 @@
 		"drizzle-orm": "^0.45.2",
 		"hono": "4.13.18",
 		"i18next": "26.3.4",
+		"jose": "^6.3.1",
 		"linkedom": "^0.18.10",
 		"postal-mime": "4.2.1",
 		"resend": "^6.4.1",

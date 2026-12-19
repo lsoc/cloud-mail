@@ -95,6 +95,10 @@ app.use('*', async (c, next) => {
 
 	const path = c.req.path;
 
+	if (c.env.access_sso && path !== '/login/access' && /^\/(login|register|oauth|public)(\/|$)/.test(path)) {
+		throw new BizError(t('unauthorized'), 403);
+	}
+
 	const index = exclude.findIndex(item => {
 		return path.startsWith(item);
 	});
