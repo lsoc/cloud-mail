@@ -39,6 +39,10 @@
 
 在 `mail-vue` 目录运行 `pnpm install --frozen-lockfile`、`pnpm exec playwright-core install chromium` 和 `pnpm run test:privacy` 可执行浏览器网络请求测试。
 
+## 单人收件模式
+
+在 Worker 的 `[vars]` 下设 `private_inbox = true` 后，新数据库默认关闭注册和发信。已有数据库需在系统设置中手动关闭两项。将域名的 Catch-all 规则指向该 Worker，同域名下未单独建立邮箱的来信会进入管理员收件箱，并保留原收件地址。
+
 ## 项目简介
 
 只需要一个域名，就可以创建多个不同的邮箱，类似各大邮箱平台，本项目支持部署到 Cloudflare Workers ，降低服务器成本，搭建自己的邮箱服务

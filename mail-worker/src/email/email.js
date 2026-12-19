@@ -72,6 +72,12 @@ export async function email(message, env, ctx) {
 			}
 		}
 
+		// Private inbox: keep the envelope recipient, but deliver aliases to the admin.
+		if (!account && env.private_inbox === true && env.admin &&
+			emailUtils.getDomain(message.to).toLowerCase() === emailUtils.getDomain(env.admin).toLowerCase()) {
+			account = await accountService.selectByEmailIncludeDel({ env }, env.admin);
+		}
+
 		if (!account && noRecipient === settingConst.noRecipient.CLOSE) {
 			message.setReject('Recipient not found');
 			return;

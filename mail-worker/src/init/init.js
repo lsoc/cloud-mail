@@ -454,14 +454,14 @@ const dbInit = {
 						notice_title, notice_content, notice_type, notice_duration, notice_offset, notice_position, notice_width, notice, no_recipient,
 						login_domain, bucket, region, endpoint, s3_access_key, s3_secret_key
 					)
-					SELECT 0, 0, 0, 0, 'Cloud Mail', 2, 1, 1,
-						'{}', 0, 0.90,
+					SELECT ?, 0, 0, 0, 'Cloud Mail', 2, 1, 1,
+						'{}', ?, 0.90,
 						'', '', 1, '', 1, '', 0,
 						1, 1, 1,
 						'Cloud Mail', ?, 'none', 0, 0, 'top-right', 340, 0, 1,
 						0, '', '', '', '', ''
 					WHERE NOT EXISTS (SELECT 1 FROM setting)
-				`).bind(noticeContent),
+				`).bind(c.env.private_inbox === true ? 1 : 0, c.env.private_inbox === true ? 1 : 0, noticeContent),
 				c.env.db.prepare(`
 					INSERT OR IGNORE INTO perm (perm_id, name, perm_key, pid, type, sort) VALUES
 					(1, '邮件', NULL, 0, 0, 0),
